@@ -1,0 +1,503 @@
+import React, { useState, useMemo } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, BarChart, Bar, ResponsiveContainer } from 'recharts';
+import { Plus, Download, Upload, Wifi, Edit2, Trash2 } from 'lucide-react';
+
+const SatellitePerformanceDashboard = () => {
+  const [data, setData] = useState([
+    // Dados reais das medições
+    { date: '18/11/2022', system: 'GEO', latency: 547, download: 0.38, upload: 0.85 },
+    { date: '19/12/2022', system: 'GEO', latency: 563, download: 0.25, upload: 0.82 },
+    { date: '18/01/2023', system: 'GEO', latency: 578, download: 0.29, upload: 0.78 },
+    { date: '17/02/2023', system: 'GEO', latency: 572, download: 0.14, upload: 0.62 },
+    { date: '17/03/2023', system: 'GEO', latency: 583, download: 0.2, upload: 0.28 },
+    { date: '18/04/2023', system: 'GEO', latency: 559, download: 0.41, upload: 0.97 },
+    { date: '18/05/2023', system: 'GEO', latency: 584, download: 0.27, upload: 0.95 },
+    { date: '19/06/2023', system: 'GEO', latency: 545, download: 0.3, upload: 0.88 },
+    { date: '18/07/2023', system: 'GEO', latency: 570, download: 0.28, upload: 0.85 },
+    { date: '18/08/2023', system: 'GEO', latency: 555, download: 0.35, upload: 0.9 },
+    { date: '18/09/2023', system: 'GEO', latency: 581, download: 0.22, upload: 0.75 },
+    { date: '18/10/2023', system: 'GEO', latency: 566, download: 0.44, upload: 0.96 },
+    { date: '17/11/2023', system: 'GEO', latency: 589, download: 0.14, upload: 0.78 },
+    { date: '18/12/2023', system: 'GEO', latency: 532, download: 0.49, upload: 0.38 },
+    { date: '18/01/2024', system: 'GEO', latency: 535, download: 0.47, upload: 0.91 },
+    { date: '19/02/2024', system: 'GEO', latency: 522, download: 1.14, upload: 1.89 },
+    { date: '18/03/2024', system: 'GEO', latency: 512, download: 1.44, upload: 2.19 },
+    { date: '18/04/2024', system: 'GEO', latency: 516, download: 1.17, upload: 1.94 },
+    { date: '17/05/2024', system: 'GEO', latency: 540, download: 1.32, upload: 1.89 },
+    { date: '18/06/2024', system: 'LEO', latency: 41, download: 50.2, upload: 10.4 },
+    { date: '18/07/2024', system: 'LEO', latency: 45, download: 44.5, upload: 14.3 },
+    { date: '19/08/2024', system: 'LEO', latency: 39, download: 63.7, upload: 11.2 },
+    { date: '18/09/2024', system: 'LEO', latency: 43, download: 54.3, upload: 8.92 },
+    { date: '18/10/2024', system: 'LEO', latency: 44, download: 57.8, upload: 9.46 },
+    { date: '18/11/2024', system: 'LEO', latency: 41, download: 59.8, upload: 12.5 },
+    { date: '18/12/2024', system: 'LEO', latency: 40, download: 46.9, upload: 13.7 },
+    { date: '17/01/2025', system: 'LEO', latency: 41, download: 47.6, upload: 10.7 },
+    { date: '18/02/2025', system: 'LEO', latency: 42, download: 55.3, upload: 11.3 }
+  ]);
+
+  const [newEntry, setNewEntry] = useState({
+    date: '',
+    system: 'GEO',
+    latency: '',
+    download: '',
+    upload: ''
+  });
+
+  const [editingIndex, setEditingIndex] = useState(-1);
+
+  // Função para converter data DD/MM/AAAA para objeto Date para ordenação
+  const parseDate = (dateStr) => {
+    const [day, month, year] = dateStr.split('/');
+    return new Date(year, month - 1, day);
+  };
+
+  const addEntry = () => {
+    if (newEntry.date && newEntry.latency && newEntry.download && newEntry.upload) {
+      setData([...data, {
+        ...newEntry,
+        latency: parseFloat(newEntry.latency),
+        download: parseFloat(newEntry.download),
+        upload: parseFloat(newEntry.upload)
+      }]);
+      setNewEntry({ date: '', system: 'GEO', latency: '', download: '', upload: '' });
+    }
+  };
+
+  const deleteEntry = (index) => {
+    setData(data.filter((_, i) => i !== index));
+  };
+
+  const startEdit = (index) => {
+    setEditingIndex(index);
+  };
+
+  const saveEdit = (index, updatedEntry) => {
+    const updatedData = [...data];
+    updatedData[index] = {
+      ...updatedEntry,
+      latency: parseFloat(updatedEntry.latency),
+      download: parseFloat(updatedEntry.download),
+      upload: parseFloat(updatedEntry.upload)
+    };
+    setData(updatedData);
+    setEditingIndex(-1);
+  };
+
+  // Dados ordenados por data para os gráficos
+  const sortedData = useMemo(() => {
+    return [...data].sort((a, b) => parseDate(a.date) - parseDate(b.date));
+  }, [data]);
+
+  // Estatísticas por sistema
+  const stats = useMemo(() => {
+    const geoData = data.filter(d => d.system === 'GEO');
+    const leoData = data.filter(d => d.system === 'LEO');
+    
+    const calculateStats = (arr, metric) => {
+      if (arr.length === 0) return { avg: 0, min: 0, max: 0 };
+      const values = arr.map(d => d[metric]);
+      return {
+        avg: (values.reduce((a, b) => a + b, 0) / values.length).toFixed(2),
+        min: Math.min(...values).toFixed(2),
+        max: Math.max(...values).toFixed(2)
+      };
+    };
+
+    return {
+      GEO: {
+        latency: calculateStats(geoData, 'latency'),
+        download: calculateStats(geoData, 'download'),
+        upload: calculateStats(geoData, 'upload'),
+        count: geoData.length
+      },
+      LEO: {
+        latency: calculateStats(leoData, 'latency'),
+        download: calculateStats(leoData, 'download'),
+        upload: calculateStats(leoData, 'upload'),
+        count: leoData.length
+      }
+    };
+  }, [data]);
+
+  // Preparar dados para gráficos de comparação individual
+  const latencyComparison = [
+    { metric: 'Latência Média', GEO: parseFloat(stats.GEO.latency.avg), LEO: parseFloat(stats.LEO.latency.avg) }
+  ];
+
+  const downloadComparison = [
+    { metric: 'Download Médio', GEO: parseFloat(stats.GEO.download.avg), LEO: parseFloat(stats.LEO.download.avg) }
+  ];
+
+  const uploadComparison = [
+    { metric: 'Upload Médio', GEO: parseFloat(stats.GEO.upload.avg), LEO: parseFloat(stats.LEO.upload.avg) }
+  ];
+
+  const EditableRow = ({ entry, index, onSave, onCancel }) => {
+    const [editData, setEditData] = useState(entry);
+
+    return (
+      <tr className="bg-yellow-50">
+        <td className="px-4 py-2 border">
+          <input
+            type="text"
+            value={editData.date}
+            onChange={(e) => setEditData({...editData, date: e.target.value})}
+            className="w-full px-2 py-1 border rounded"
+            placeholder="DD/MM/AAAA"
+          />
+        </td>
+        <td className="px-4 py-2 border">
+          <select
+            value={editData.system}
+            onChange={(e) => setEditData({...editData, system: e.target.value})}
+            className="w-full px-2 py-1 border rounded"
+          >
+            <option value="GEO">GEO</option>
+            <option value="LEO">LEO</option>
+          </select>
+        </td>
+        <td className="px-4 py-2 border">
+          <input
+            type="number"
+            value={editData.latency}
+            onChange={(e) => setEditData({...editData, latency: e.target.value})}
+            className="w-full px-2 py-1 border rounded"
+          />
+        </td>
+        <td className="px-4 py-2 border">
+          <input
+            type="number"
+            step="0.01"
+            value={editData.download}
+            onChange={(e) => setEditData({...editData, download: e.target.value})}
+            className="w-full px-2 py-1 border rounded"
+          />
+        </td>
+        <td className="px-4 py-2 border">
+          <input
+            type="number"
+            step="0.01"
+            value={editData.upload}
+            onChange={(e) => setEditData({...editData, upload: e.target.value})}
+            className="w-full px-2 py-1 border rounded"
+          />
+        </td>
+        <td className="px-4 py-2 border">
+          <div className="flex gap-2">
+            <button
+              onClick={() => onSave(index, editData)}
+              className="px-2 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600"
+            >
+              Salvar
+            </button>
+            <button
+              onClick={onCancel}
+              className="px-2 py-1 bg-gray-500 text-white rounded text-sm hover:bg-gray-600"
+            >
+              Cancelar
+            </button>
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto p-6 bg-gray-50 min-h-screen">
+      <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+        <h1 className="text-3xl font-bold text-gray-800 mb-2 flex items-center gap-3">
+          <Wifi className="text-blue-600" />
+          Sistema de Análise de Desempenho: GEO vs LEO
+        </h1>
+        <p className="text-gray-600 mb-6">
+          Comparativo de latência e velocidade entre sistemas de comunicação via satélite
+        </p>
+
+        {/* Tabela de Dados */}
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold mb-4 text-gray-700">Dados de Medição</h2>
+          
+          {/* Formulário para adicionar entrada */}
+          <div className="bg-blue-50 p-4 rounded-lg mb-4">
+            <h3 className="font-medium mb-3 text-gray-700">Adicionar Nova Medição</h3>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+              <input
+                type="text"
+                placeholder="DD/MM/AAAA"
+                value={newEntry.date}
+                onChange={(e) => setNewEntry({...newEntry, date: e.target.value})}
+                className="px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <select
+                value={newEntry.system}
+                onChange={(e) => setNewEntry({...newEntry, system: e.target.value})}
+                className="px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="GEO">GEO</option>
+                <option value="LEO">LEO</option>
+              </select>
+              <input
+                type="number"
+                placeholder="Latência (ms)"
+                value={newEntry.latency}
+                onChange={(e) => setNewEntry({...newEntry, latency: e.target.value})}
+                className="px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="number"
+                placeholder="Download (Mbps)"
+                step="0.01"
+                value={newEntry.download}
+                onChange={(e) => setNewEntry({...newEntry, download: e.target.value})}
+                className="px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="number"
+                placeholder="Upload (Mbps)"
+                step="0.01"
+                value={newEntry.upload}
+                onChange={(e) => setNewEntry({...newEntry, upload: e.target.value})}
+                className="px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                onClick={addEntry}
+                className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 flex items-center justify-center gap-2"
+              >
+                <Plus size={16} />
+                Adicionar
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse border border-gray-300">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="px-4 py-3 border font-semibold text-left">Data</th>
+                  <th className="px-4 py-3 border font-semibold text-left">Sistema</th>
+                  <th className="px-4 py-3 border font-semibold text-left">Latência (ms)</th>
+                  <th className="px-4 py-3 border font-semibold text-left">Download (Mbps)</th>
+                  <th className="px-4 py-3 border font-semibold text-left">Upload (Mbps)</th>
+                  <th className="px-4 py-3 border font-semibold text-left">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((entry, index) => 
+                  editingIndex === index ? (
+                    <EditableRow
+                      key={index}
+                      entry={entry}
+                      index={index}
+                      onSave={saveEdit}
+                      onCancel={() => setEditingIndex(-1)}
+                    />
+                  ) : (
+                    <tr key={index} className={entry.system === 'GEO' ? 'bg-orange-50' : 'bg-green-50'}>
+                      <td className="px-4 py-2 border">{entry.date}</td>
+                      <td className="px-4 py-2 border">
+                        <span className={`px-2 py-1 rounded text-sm font-medium ${
+                          entry.system === 'GEO' ? 'bg-orange-200 text-orange-800' : 'bg-green-200 text-green-800'
+                        }`}>
+                          {entry.system}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2 border text-right">{entry.latency}</td>
+                      <td className="px-4 py-2 border text-right">{entry.download}</td>
+                      <td className="px-4 py-2 border text-right">{entry.upload}</td>
+                      <td className="px-4 py-2 border">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => startEdit(index)}
+                            className="p-1 text-blue-600 hover:bg-blue-100 rounded"
+                          >
+                            <Edit2 size={16} />
+                          </button>
+                          <button
+                            onClick={() => deleteEntry(index)}
+                            className="p-1 text-red-600 hover:bg-red-100 rounded"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Estatísticas Resumidas */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+          <div className="bg-orange-50 p-4 rounded-lg border-l-4 border-orange-500">
+            <h3 className="font-semibold text-lg mb-3 text-orange-800">Sistema GEO ({stats.GEO.count} medições)</h3>
+            <div className="space-y-2 text-sm">
+              <div><strong>Latência média:</strong> {stats.GEO.latency.avg}ms (min: {stats.GEO.latency.min}, max: {stats.GEO.latency.max})</div>
+              <div><strong>Download médio:</strong> {stats.GEO.download.avg} Mbps (min: {stats.GEO.download.min}, max: {stats.GEO.download.max})</div>
+              <div><strong>Upload médio:</strong> {stats.GEO.upload.avg} Mbps (min: {stats.GEO.upload.min}, max: {stats.GEO.upload.max})</div>
+            </div>
+          </div>
+          
+          <div className="bg-green-50 p-4 rounded-lg border-l-4 border-green-500">
+            <h3 className="font-semibold text-lg mb-3 text-green-800">Sistema LEO ({stats.LEO.count} medições)</h3>
+            <div className="space-y-2 text-sm">
+              <div><strong>Latência média:</strong> {stats.LEO.latency.avg}ms (min: {stats.LEO.latency.min}, max: {stats.LEO.latency.max})</div>
+              <div><strong>Download médio:</strong> {stats.LEO.download.avg} Mbps (min: {stats.LEO.download.min}, max: {stats.LEO.download.max})</div>
+              <div><strong>Upload médio:</strong> {stats.LEO.upload.avg} Mbps (min: {stats.LEO.upload.min}, max: {stats.LEO.upload.max})</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Gráficos */}
+        <div className="space-y-8">
+          {/* 1. Evolução Temporal da Latência */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 text-gray-700">Evolução da Latência ao Longo do Tempo</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={sortedData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" angle={-45} textAnchor="end" height={80} />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line 
+                  type="monotone" 
+                  dataKey="latency" 
+                  stroke="#f59e0b" 
+                  strokeWidth={3}
+                  dot={{ fill: '#f59e0b', strokeWidth: 2, r: 4 }}
+                  name="Latência (ms)"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* 2. Comparação de Latência */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 text-gray-700">Comparação de Latência Média: GEO vs LEO</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={latencyComparison}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="metric" />
+                <YAxis />
+                <Tooltip formatter={(value) => [`${value} ms`, '']} />
+                <Legend />
+                <Bar 
+                  dataKey="GEO" 
+                  fill="#f59e0b" 
+                  name="Sistema GEO"
+                  label={{ position: 'top', fill: '#f59e0b', fontSize: 12, fontWeight: 'bold', formatter: (value) => `${value} ms` }}
+                />
+                <Bar 
+                  dataKey="LEO" 
+                  fill="#10b981" 
+                  name="Sistema LEO"
+                  label={{ position: 'top', fill: '#10b981', fontSize: 12, fontWeight: 'bold', formatter: (value) => `${value} ms` }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* 3. Evolução Temporal do Download */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 text-gray-700">Evolução da Velocidade de Download ao Longo do Tempo</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={sortedData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" angle={-45} textAnchor="end" height={80} />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line 
+                  type="monotone" 
+                  dataKey="download" 
+                  stroke="#3b82f6" 
+                  strokeWidth={3}
+                  dot={{ fill: '#3b82f6', strokeWidth: 2, r: 4 }}
+                  name="Download (Mbps)"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* 4. Comparação de Download */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 text-gray-700">Comparação de Velocidade de Download Média: GEO vs LEO</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={downloadComparison}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="metric" />
+                <YAxis />
+                <Tooltip formatter={(value) => [`${value} Mbps`, '']} />
+                <Legend />
+                <Bar 
+                  dataKey="GEO" 
+                  fill="#f59e0b" 
+                  name="Sistema GEO"
+                  label={{ position: 'top', fill: '#f59e0b', fontSize: 12, fontWeight: 'bold', formatter: (value) => `${value} Mbps` }}
+                />
+                <Bar 
+                  dataKey="LEO" 
+                  fill="#10b981" 
+                  name="Sistema LEO"
+                  label={{ position: 'top', fill: '#10b981', fontSize: 12, fontWeight: 'bold', formatter: (value) => `${value} Mbps` }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* 5. Evolução Temporal do Upload */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 text-gray-700">Evolução da Velocidade de Upload ao Longo do Tempo</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <LineChart data={sortedData}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="date" angle={-45} textAnchor="end" height={80} />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line 
+                  type="monotone" 
+                  dataKey="upload" 
+                  stroke="#10b981" 
+                  strokeWidth={3}
+                  dot={{ fill: '#10b981', strokeWidth: 2, r: 4 }}
+                  name="Upload (Mbps)"
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+
+          {/* 6. Comparação de Upload */}
+          <div>
+            <h3 className="text-lg font-semibold mb-4 text-gray-700">Comparação de Velocidade de Upload Média: GEO vs LEO</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={uploadComparison}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="metric" />
+                <YAxis />
+                <Tooltip formatter={(value) => [`${value} Mbps`, '']} />
+                <Legend />
+                <Bar 
+                  dataKey="GEO" 
+                  fill="#f59e0b" 
+                  name="Sistema GEO"
+                  label={{ position: 'top', fill: '#f59e0b', fontSize: 12, fontWeight: 'bold', formatter: (value) => `${value} Mbps` }}
+                />
+                <Bar 
+                  dataKey="LEO" 
+                  fill="#10b981" 
+                  name="Sistema LEO"
+                  label={{ position: 'top', fill: '#10b981', fontSize: 12, fontWeight: 'bold', formatter: (value) => `${value} Mbps` }}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default SatellitePerformanceDashboard;
